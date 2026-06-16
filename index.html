@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מגיני השרידה 2D: מתקפת הזומבים</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0f19;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        /* כוונת עכבר מותאמת למשחק היריות */
+        .game-cursor {
+            cursor: crosshair;
+        }
+        /* למניעת סימוני לחיצה במובייל */
+        .no-tap {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="game-cursor text-white">
+
+    <!-- מסך טעינה והתחלה -->
+    <div id="start-screen" class="absolute inset-0 bg-slate-950 bg-opacity-95 z-50 flex flex-col items-center justify-center p-4 transition-all duration-500">
+        <div class="max-w-md w-full bg-slate-900 border-4 border-red-600 rounded-2xl p-6 text-center shadow-2xl">
+            <div class="w-20 h-20 bg-red-600 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse shadow-lg shadow-red-500/50">
+                <i class="fa-solid fa-shield-halved text-4xl text-white"></i>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-red-500 mb-1 tracking-wide">Z-BUILDER 2D</h1>
+            <p class="text-slate-400 text-sm mb-6">משחק הישרדות, הגנת בסיס ובנייה דו-ממדי משופר בעולם אינסופי!</p>
+            
+            <div class="space-y-3 mb-6 text-right text-sm text-slate-300 bg-slate-950 p-4 rounded-xl border border-slate-800">
+                <h3 class="font-bold text-red-400 border-b border-slate-800 pb-1 mb-2 flex items-center justify-between">
+                    <span>חוקי המשחק והוראות:</span>
+                    <i class="fa-solid fa-gamepad"></i>
+                </h3>
+                <p><i class="fa-solid fa-keyboard text-red-500 ml-2"></i> תנועה (עולם אינסופי!): <span class="bg-slate-800 px-1.5 py-0.5 rounded text-white font-mono">W A S D</span> / <span class="bg-slate-800 px-1.5 py-0.5 rounded text-white font-mono">חצים</span></p>
+                <p><i class="fa-solid fa-gavel text-amber-500 ml-2"></i> כריתת עצים: הצטייד ב<span class="text-amber-400 font-bold">גרזן [1]</span> והכה בעצים שגדלים במפה כדי להשיג <span class="text-amber-400 font-bold">10 יחידות עץ</span> לכל עץ שנכרת!</p>
+                <p><i class="fa-solid fa-shield-halved text-blue-400 ml-2"></i> בסיס ביתי ב-(0,0): <strong class="text-blue-400">אזור בטוח במרכז המפה!</strong> אתה חסין לחלוטין והזומבים לא יכולים להיכנס אליו.</p>
+                <p><i class="fa-solid fa-eye text-red-400 ml-2"></i> טווח ראייה לזומבים: <strong class="text-red-400">הזומבים יראו אותך רק מקרוב!</strong> אם תתרחק הם ימשיכו לשוטט.</p>
+                <p><i class="fa-solid fa-hammer-war text-amber-400 ml-2"></i> עריכת קירות (גלגלת עכבר): <strong class="text-amber-400">לחץ קליק אמצעי/גלגלת על קיר</strong> כדי להפוך אותו לחלון (לירי דרכו) או לדלת (מעבר רק בשבילך!).</p>
+                <p><i class="fa-solid fa-ban text-red-400 ml-2"></i> חוקי הבסיס: <strong class="text-red-400">לא ניתן לירות מתוך הבסיס!</strong> עליך לצאת כדי לפגוע בזומבים.</p>
+                <p><i class="fa-solid fa-stairs text-amber-500 ml-2"></i> קומות מורמות (L2): חבר <span class="text-yellow-400 font-bold">מדרגות</span> אל <span class="text-amber-500 font-bold">רצפה</span> כדי ליצור קומה שנייה!</p>
+                <p><i class="fa-solid fa-list-ol text-red-500 ml-2"></i> נשקים ומבנים: <span class="bg-slate-800 px-1.5 py-0.5 rounded text-white">1 - 4</span> לנשקים, <span class="bg-slate-800 px-1.5 py-0.5 rounded text-white">5 - 8</span> למבנים.</p>
+            </div>
+
+            <button id="btn-play" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-4 px-8 rounded-xl text-xl shadow-lg transform transition active:scale-95 border-b-4 border-red-800">
+                התחל משחק <i class="fa-solid fa-play mr-2"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- מסך סיום משחק -->
+    <div id="game-over-screen" class="absolute inset-0 bg-slate-950 bg-opacity-95 z-50 flex flex-col items-center justify-center p-4 transition-all duration-500 hidden">
+        <div class="max-w-md w-full bg-slate-900 border-4 border-red-600 rounded-2xl p-6 text-center shadow-2xl">
+            <h1 class="text-5xl font-extrabold text-red-600 mb-2 tracking-wider animate-bounce">הפסדת!</h1>
+            <p class="text-slate-400 mb-6">נקודות החיים שלך אזלו.</p>
+            
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="text-xs text-slate-500">זומבים שחוסלו</div>
+                    <div id="go-kills" class="text-2xl font-bold text-red-500">0</div>
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div class="text-xs text-slate-500">זמן הישרדות</div>
+                    <div id="go-time" class="text-2xl font-bold text-yellow-400">00:00</div>
+                </div>
+            </div>
+
+            <button id="btn-restart" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-4 px-8 rounded-xl text-xl shadow-lg transform transition active:scale-95 border-b-4 border-red-800">
+                נסה שוב <i class="fa-solid fa-rotate-right mr-2"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ממשק עליון (HUD) -->
+    <div class="absolute top-4 inset-x-4 z-30 pointer-events-none flex justify-between items-start">
+        <!-- מדדים בצד שמאל: חיים ומשאבים -->
+        <div class="flex flex-col gap-2">
+            <!-- מד חיים מבוסס 200 נקודות -->
+            <div class="bg-slate-950/80 backdrop-blur border border-slate-800 px-4 py-2 rounded-xl flex flex-col justify-center gap-1 shadow-lg pointer-events-auto min-w-[170px]">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-red-400 font-bold"><i class="fa-solid fa-heart-pulse mr-1 animate-pulse"></i> נקודות חיים:</span>
+                    <span id="health-text" class="font-bold text-red-400 font-mono">200 / 200</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                    <div id="health-bar" class="h-full bg-gradient-to-r from-red-600 to-rose-500 transition-all duration-300" style="width: 100%"></div>
+                </div>
+            </div>
+            <!-- משאבים לבנייה, קואורדינטות וחיסולים -->
+            <div class="bg-slate-950/80 backdrop-blur border border-slate-800 px-4 py-2 rounded-xl flex items-center gap-4 shadow-lg pointer-events-auto">
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-cubes text-amber-500"></i>
+                    <span id="resource-wood" class="font-bold text-amber-400">150</span>
+                </div>
+                <div class="h-4 w-px bg-slate-800"></div>
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-compass text-blue-400"></i>
+                    <span id="coordinates-display" class="font-bold text-blue-400 font-mono">0, 0</span>
+                </div>
+                <div class="h-4 w-px bg-slate-800"></div>
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-skull text-red-500"></i>
+                    <span id="kills-count" class="font-bold text-red-400 font-mono">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- מדדים בציר מרכז עליון: הישרדות אינסופית -->
+        <div class="bg-slate-950/90 backdrop-blur border border-red-900/40 px-6 py-2.5 rounded-2xl flex flex-col items-center shadow-xl pointer-events-auto min-w-[180px]">
+            <span id="wave-title" class="text-[10px] text-red-500 font-bold uppercase tracking-widest">הישרדות אינסופית</span>
+            <span id="wave-display" class="text-xl font-black text-white">זומבים: 0</span>
+            <div id="wave-progress-bar-bg" class="w-32 h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                <div id="wave-progress-bar" class="h-full bg-red-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- מצב בנייה ונווט פעולה מהיר בצד ימין -->
+        <div class="flex flex-col items-end gap-2 pointer-events-auto">
+            <button id="btn-build-toggle" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white px-4 py-2.5 rounded-xl border border-amber-700 shadow-md text-sm font-bold flex items-center gap-2 transition">
+                <i class="fa-solid fa-hammer"></i>
+                <span id="build-toggle-text">עבור לבנייה (Space)</span>
+            </button>
+            <div id="build-options" class="flex flex-wrap gap-1.5 justify-end max-w-[320px] transition-all duration-300 opacity-50">
+                <button id="btn-opt-wall" class="bg-slate-900 border-2 border-amber-500 px-2 py-1 rounded text-xs font-bold text-amber-400">
+                    קיר [5] (10)
+                </button>
+                <button id="btn-opt-floor" class="bg-slate-900 border-2 border-slate-800 px-2 py-1 rounded text-xs font-bold text-slate-400">
+                    רצפה [6] (10)
+                </button>
+                <button id="btn-opt-trap" class="bg-slate-900 border-2 border-slate-800 px-2 py-1 rounded text-xs font-bold text-slate-400">
+                    מלכודת [7] (20)
+                </button>
+                <button id="btn-opt-stairs" class="bg-slate-900 border-2 border-slate-800 px-2 py-1 rounded text-xs font-bold text-slate-400">
+                    מדרגות [8] (15)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- כוונת חציבה ובנייה צפה -->
+    <div id="build-indicator" class="absolute pointer-events-none border-2 border-dashed border-amber-500 bg-amber-500/10 w-10 h-10 -translate-x-1/2 -translate-y-1/2 rounded z-20 hidden"></div>
+
+    <!-- מיכל תצוגת המשחק (2D Canvas) -->
+    <div id="canvas-container" class="w-full h-full absolute inset-0 z-10">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- סרגל נשקים תחתון (Hotbar) -->
+    <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-30 w-full max-w-md px-4 pointer-events-auto">
+        <div class="bg-slate-950/90 backdrop-blur border-2 border-slate-800 rounded-2xl p-2.5 shadow-2xl flex justify-between items-center gap-2">
+            <!-- גרזן -->
+            <button id="slot-weapon-1" class="flex-1 bg-red-950/20 border-2 border-red-500 rounded-xl py-2 flex flex-col items-center justify-center transition active:scale-95">
+                <i class="fa-solid fa-gavel text-amber-500 text-lg"></i>
+                <span class="text-[10px] font-bold mt-1 text-slate-300">גרזן [1]</span>
+                <span id="ammo-axe" class="text-[9px] text-emerald-400 font-bold">∞</span>
+            </button>
+            <!-- אקדח -->
+            <button id="slot-weapon-2" class="flex-1 bg-slate-900 border-2 border-slate-800 rounded-xl py-2 flex flex-col items-center justify-center transition active:scale-95">
+                <i class="fa-solid fa-gun text-slate-400 text-lg"></i>
+                <span class="text-[10px] font-bold mt-1 text-slate-300">אקדח [2]</span>
+                <span id="ammo-pistol" class="text-[9px] text-emerald-400 font-bold">∞</span>
+            </button>
+            <!-- רובה סער AR -->
+            <button id="slot-weapon-3" class="flex-1 bg-slate-900 border-2 border-slate-800 rounded-xl py-2 flex flex-col items-center justify-center transition active:scale-95">
+                <i class="fa-solid fa-crosshairs text-slate-400 text-lg"></i>
+                <span class="text-[10px] font-bold mt-1 text-slate-300">רובה סער [3]</span>
+                <span id="ammo-ar" class="text-[9px] text-amber-400 font-bold">30 / 90</span>
+            </button>
+            <!-- RPG מטול רקטות -->
+            <button id="slot-weapon-4" class="flex-1 bg-slate-900 border-2 border-slate-800 rounded-xl py-2 flex flex-col items-center justify-center transition active:scale-95">
+                <i class="fa-solid fa-bomb text-slate-400 text-lg"></i>
+                <span class="text-[10px] font-bold mt-1 text-slate-300">RPG מטול [4]</span>
+                <span id="ammo-rpg" class="text-[9px] text-amber-400 font-bold">1 / 4</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ממשק מגע למובייל (יוצג רק במכשירי מגע) -->
+    <div id="mobile-hud" class="absolute inset-0 pointer-events-none z-20 hidden">
+        <!-- ג'ויסטיק וירטואלי (שמאל) -->
+        <div class="absolute bottom-8 right-8 w-32 h-32 bg-slate-950/40 rounded-full border-2 border-slate-800 pointer-events-auto flex items-center justify-center" id="joystick-boundary">
+            <div class="w-12 h-12 bg-white/60 rounded-full shadow-lg cursor-pointer" id="joystick-handle"></div>
+        </div>
+
+        <!-- כפתורי פעולה (ימין) -->
+        <div class="absolute bottom-8 left-8 flex flex-col gap-3 pointer-events-auto items-center">
+            <!-- כפתור טעינה מחדש במובייל -->
+            <button id="mobile-btn-reload" class="w-14 h-14 bg-amber-600/90 border-2 border-amber-500 rounded-full flex items-center justify-center active:bg-amber-500 no-tap text-white text-lg shadow-xl shadow-amber-950/50">
+                <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+            <!-- כפתור ירי ראשי במובייל -->
+            <button id="mobile-btn-shoot" class="w-20 h-20 bg-red-600/90 border-4 border-red-500 rounded-full flex items-center justify-center active:bg-red-500 no-tap text-white text-2xl shadow-xl shadow-red-950/50">
+                <i class="fa-solid fa-fire-flame-curved"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- התראה קופצת (Toast) -->
+    <div id="toast" class="absolute bottom-28 left-1/2 transform -translate-x-1/2 bg-slate-950 bg-opacity-95 px-5 py-2.5 rounded-xl border border-red-900 text-sm font-semibold transition-all duration-300 opacity-0 pointer-events-none z-40">
+        הודעת מערכת
+    </div>
+
+    <script>
+        // --- מערכת קולות דינמית (Web Audio API) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function playSound(freq, type, duration, volume = 0.1, slide = 0) {
+            try {
+                if (!audioCtx) audioCtx = new AudioContext();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (slide !== 0) {
+                    osc.frequency.exponentialRampToValueAtTime(freq + slide, audioCtx.currentTime + duration);
+                }
+
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.log("Audio failure", e);
+            }
+        }
+
+        const sounds = {
+            pistol: () => playSound(380, 'square', 0.1, 0.15, -200),
+            ar: () => playSound(480, 'triangle', 0.08, 0.2, -300),
+            rpg: () => {
+                playSound(150, 'sawtooth', 0.2, 0.3, -100);
+                setTimeout(() => playSound(80, 'sawtooth', 0.4, 0.4, -50), 50);
+            },
+            explosion: () => {
+                playSound(90, 'sawtooth', 0.6, 0.5, -80);
+                playSound(60, 'square', 0.4, 0.3, -40);
+            },
+            build: () => playSound(300, 'sine', 0.15, 0.25, 200),
+            hit: () => playSound(120, 'triangle', 0.1, 0.3, -60),
+            powerup: () => {
+                playSound(200, 'sine', 0.1, 0.15, 300);
+                setTimeout(() => playSound(400, 'sine', 0.15, 0.15, 400), 80);
+            },
+            playerDamage: () => {
+                playSound(180, 'sawtooth', 0.3, 0.4, -120);
+                playSound(240, 'triangle', 0.2, 0.2);
+            },
+            reload: () => {
+                playSound(600, 'sine', 0.15, 0.1, -150);
+                setTimeout(() => playSound(850, 'sine', 0.15, 0.12, 100), 180);
+            }
+        };
+
+        // פונקציית קישור בטוחה למאזיני אירועים
+        function addSafeListener(id, event, callback) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener(event, callback);
+            }
+        }
+
+        // --- קונפיגורציית לוח וקנבס ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        const GRID_SIZE = 40;
+
+        // --- הגדרות משחק עיקריות ---
+        let lives = 200; // מד חיים מבוסס 200 נקודות
+        const MAX_LIVES = 200; 
+        let kills = 0;
+        let resources = 150;
+        let isGameOver = false;
+        let isGameStarted = false;
+        let screenShake = 0;
+
+        // מערכת זמן ההישרדות הכללי
+        let startTime = 0;
+        let survivalTimeFormatted = "00:00";
+
+        // הגדרת מצלמה עבור עולם אינסופי (סעיף 1)
+        const camera = { x: 0, y: 0 };
+
+        // בסיס בטוח 5x5 ממוקם ב-(0,0) (סעיף 3)
+        let baseColStart, baseColEnd, baseRowStart, baseRowEnd;
+
+        function updateBaseCoords() {
+            // הפיקסל (0,0) הוא מרכז המפה. נגדיר קואורדינטות בסיס סביב (0,0) בגריד.
+            baseColStart = -2;
+            baseColEnd = 2;
+            baseRowStart = -2;
+            baseRowEnd = 2;
+        }
+
+        function isPointInsideBase(x, y) {
+            const grid = getGridPos(x, y);
+            return (grid.col >= baseColStart && grid.col <= baseColEnd &&
+                    grid.row >= baseRowStart && grid.row <= baseRowEnd);
+        }
+
+        function isGridInsideBase(col, row) {
+            return (col >= baseColStart && col <= baseColEnd &&
+                    row >= baseRowStart && row <= baseRowEnd);
+        }
+
+        // זיהוי גובה ישות נוכחית (שחקן או זומבי) בהתאם למשבצת עליה הם עומדים
+        function getEntityElevation(entity) {
+            const grid = getGridPos(entity.x, entity.y);
+            const key = `${grid.col},${grid.row}`;
+            if (walls[key]) {
+                if (walls[key].type === 'stairs') {
+                    return 1; // תמיד קומה שנייה
+                }
+                if (walls[key].type === 'floor' && walls[key].level === 1) {
+                    return 1; // עומד על רצפה מורמת
+                }
+            }
+            return 0; // עומד על הקרקע
+        }
+
+        // --- מערכת משתמשי נשקים ומצבים ---
+        let currentWeapon = 1;
+        let isBuildMode = false;
+        let selectedBuildType = 'wall';
+
+        let isReloading = false;
+        let reloadStartTime = 0;
+        let reloadDuration = 0;
+
+        // מהירות היריות הופחתה לדיוק ומעקב קלאסי מהנה
+        const WEAPONS = {
+            1: { name: 'גרזן', dmg: 15, speed: 0, cooldown: 350, maxAmmo: Infinity, currentAmmo: Infinity, clipSize: Infinity, clipAmmo: Infinity, reloadTime: 0, color: '#78350f', isMelee: true },
+            2: { name: 'אקדח', dmg: 25, speed: 6.5, cooldown: 350, maxAmmo: Infinity, currentAmmo: Infinity, clipSize: Infinity, clipAmmo: Infinity, reloadTime: 0, color: '#94a3b8' },
+            3: { name: 'רובה סער AR', dmg: 20, speed: 9.5, cooldown: 140, maxAmmo: 120, currentAmmo: 90, clipSize: 30, clipAmmo: 30, reloadTime: 1500, color: '#fbbf24' },
+            4: { name: 'RPG מטול', dmg: 100, speed: 4.0, cooldown: 1200, maxAmmo: 5, currentAmmo: 4, clipSize: 1, clipAmmo: 1, reloadTime: 2200, color: '#f87171' }
+        };
+
+        // מילוי מילון בנייה כולל חלון ודלת למניעת שגיאות מילון לא מוגדרות
+        const BUILDING_TYPES = {
+            wall: { name: 'קיר', cost: 10, hp: 120, isSolid: true, color: '#64748b', outlineColor: '#475569' },
+            window: { name: 'חלון', cost: 10, hp: 120, isSolid: true, color: 'rgba(59, 130, 246, 0.25)', outlineColor: '#3b82f6' },
+            door: { name: 'דלת', cost: 10, hp: 120, isSolid: true, color: '#78350f', outlineColor: '#ca8a04' },
+            floor: { name: 'רצפה', cost: 10, hp: 80, isSolid: false, color: '#d97706', outlineColor: '#b45309' },
+            trap: { name: 'מלכודת קוצים', cost: 20, hp: 30, isSolid: false, dmg: 0.8, color: '#334155', outlineColor: '#1e293b' },
+            stairs: { name: 'מדרגות', cost: 15, hp: 80, isSolid: false, color: '#eab308', outlineColor: '#ca8a04' }
+        };
+
+        let lastShotTime = 0;
+
+        // השחקן מתחיל במרכז המפה (0,0) وبמהירות תנועה משופרת ונוחה (2.8 במקום 1.4) כדי שלא ירגיש תקוע
+        const player = {
+            x: 0,
+            y: 0,
+            radius: 18,
+            baseSpeed: 2.8,
+            angle: 0
+        };
+
+        const bullets = [];
+        const rockets = [];
+        const zombies = [];
+        const particles = [];
+        const explosions = [];
+        const walls = {}; // מפתח: "col,row" -> { col, row, type, hp, maxHp }
+        const drops = []; // משאבים ולבבות
+
+        // מערכת עצים דינמית (סעיף 3)
+        const trees = [];
+        const MAX_TREES = 25; // הגדלת כמות העצים במרחב הכללי
+        let lastTreeSpawn = 0;
+        const TREE_SPAWN_INTERVAL = 2000; // צמיחת עצים מהירה יותר ברחבי המפה
+
+        // סעיף 1: שינוי הגבלות לספאון זומבים אינסופי
+        const MAX_ACTIVE_ZOMBIES = 20;
+        let lastZombieSpawn = 0;
+        const ZOMBIE_SPAWN_COOLDOWN = 1800; // יצירת זומבי חדש כל 1.8 שניות
+
+        // סעיף 4: משתנה לעדכון קואורדינטות וטיימר פעם בשנייה
+        let lastOneSecondTimer = 0;
+
+        const keys = { w: false, a: false, s: false, d: false };
+
+        let zombieSpawnInterval = 2000;
+        let zombiesToSpawnThisWave = 10;
+        let zombiesSpawnedSoFar = 0;
+
+        let playerWasInBase = true;
+
+        // --- התראות טוסט (Toast) ---
+        let toastTimeout;
+        function showToast(text) {
+            const toast = document.getElementById('toast');
+            if (toast) {
+                toast.innerText = text;
+                toast.style.opacity = '1';
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.style.opacity = '0';
+                }, 2500);
+            }
+        }
+
+        // --- איפוס משחק והתחלה חדשה ---
+        function initGame() {
+            lives = 200;
+            kills = 0;
+            resources = 150;
+            isGameOver = false;
+            screenShake = 0;
+            isReloading = false;
+            startTime = Date.now();
+            zombiesSpawnedSoFar = 0;
+            
+            updateBaseCoords();
+
+            WEAPONS[3].currentAmmo = 90;
+            WEAPONS[3].clipAmmo = 30;
+            WEAPONS[4].currentAmmo = 4;
+            WEAPONS[4].clipAmmo = 1;
+            currentWeapon = 1;
+            isBuildMode = false;
+
+            player.x = 0;
+            player.y = 0;
+            player.angle = 0;
+
+            bullets.length = 0;
+            rockets.length = 0;
+            zombies.length = 0;
+            particles.length = 0;
+            explosions.length = 0;
+            for (let key in walls) delete walls[key];
+            drops.length = 0;
+            trees.length = 0;
+
+            // יצירת עצים ראשוניים במפה רחבה סביב השחקן (סעיף 3)
+            for(let i = 0; i < 20; i++) {
+                spawnInitialTreeAnywhere();
+            }
+
+            // יצירת זומבים ראשוניים
+            for(let i = 0; i < 6; i++) {
+                spawnInitialZombieAnywhere();
+            }
+
+            updateUI();
+            updateOneSecondData();
+        }
+
+        // --- בנייה ופירוק מבנים ---
+        function getGridPos(canvasX, canvasY) {
+            return {
+                col: Math.floor(canvasX / GRID_SIZE),
+                row: Math.floor(canvasY / GRID_SIZE)
+            };
+        }
+
+        function tryBuildStructure(canvasX, canvasY) {
+            const grid = getGridPos(canvasX, canvasY);
+            const key = `${grid.col},${grid.row}`;
+
+            const playerGrid = getGridPos(player.x, player.y);
+            if (grid.col === playerGrid.col && grid.row === playerGrid.row) {
+                showToast("לא ניתן לבנות ישירות על עצמך!");
+                return;
+            }
+
+            if (isGridInsideBase(grid.col, grid.row)) {
+                showToast("לא ניתן לבנות בתוך שטח הבסיס הבטוח!");
+                return;
+            }
+
+            // מניעת בנייה על עץ קיים
+            let treeCollision = false;
+            trees.forEach(t => {
+                const tGrid = getGridPos(t.x, t.y);
+                if (tGrid.col === grid.col && tGrid.row === grid.row) {
+                    treeCollision = true;
+                }
+            });
+
+            if (treeCollision) {
+                showToast("יש לכרות את העץ קודם!");
+                return;
+            }
+
+            // פירוק מבנה
+            if (walls[key]) {
+                const structure = walls[key];
+                // אבטחת מילון למבנים מותאמים אישית (חלונות/דלתות)
+                const bInfo = BUILDING_TYPES[structure.type] || BUILDING_TYPES['wall'];
+                const refund = bInfo.cost;
+                resources += refund;
+                
+                spawnParticles(grid.col * GRID_SIZE + GRID_SIZE/2, grid.row * GRID_SIZE + GRID_SIZE/2, '#ef4444', 12, 0.8);
+                delete walls[key];
+                
+                sounds.explosion(); 
+                showToast("המבנה פורק!");
+                updateUI();
+                return;
+            }
+
+            // קביעת הגובה (קומה) לפי סדר ההנחה (רק מה ששמתי אחרי המדרגה!)
+            let targetLevel = 0;
+            if (selectedBuildType === 'stairs') {
+                targetLevel = 1;
+            } else if (selectedBuildType === 'floor') {
+                const neighbors = [
+                    { col: grid.col + 1, row: grid.row },
+                    { col: grid.col - 1, row: grid.row },
+                    { col: grid.col, row: grid.row + 1 },
+                    { col: grid.col, row: grid.row - 1 }
+                ];
+                for (let n of neighbors) {
+                    let nKey = `${n.col},${n.row}`;
+                    if (walls[nKey] && walls[nKey].level === 1) {
+                        targetLevel = 1;
+                        break;
+                    }
+                }
+            }
+
+            const structInfo = BUILDING_TYPES[selectedBuildType];
+            if (resources >= structInfo.cost) {
+                resources -= structInfo.cost;
+                walls[key] = {
+                    col: grid.col,
+                    row: grid.row,
+                    type: selectedBuildType,
+                    hp: structInfo.hp,
+                    maxHp: structInfo.hp,
+                    color: structInfo.color,
+                    outlineColor: structInfo.outlineColor,
+                    level: targetLevel,
+                    isSolid: structInfo.isSolid // שמירה ישירה על מנת למנוע קריסה בעדכון קירות
+                };
+                sounds.build();
+                spawnParticles(grid.col * GRID_SIZE + GRID_SIZE/2, grid.row * GRID_SIZE + GRID_SIZE/2, structInfo.color, 8, 0.5);
+                updateUI();
+            } else {
+                showToast(`חסר לך משאבים! עלות ${structInfo.name}: ${structInfo.cost} עץ`);
+            }
+        }
+
+        // --- מנגנון נזק לשחקן ---
+        function damagePlayer(amount) {
+            if (isPointInsideBase(player.x, player.y)) {
+                return;
+            }
+
+            lives -= amount;
+            sounds.playerDamage();
+            triggerScreenShake(8);
+            spawnParticles(player.x, player.y, '#f87171', 15, 1.5);
+            updateUI();
+
+            if (lives <= 0) {
+                lives = 0;
+                updateUI();
+                endGame();
+            } else {
+                showToast(`נפגעת! נשארו לך ${lives} חיים.`);
+            }
+        }
+
+        function endGame() {
+            isGameOver = true;
+            document.getElementById('go-kills').innerText = kills;
+            document.getElementById('go-time').innerText = survivalTimeFormatted;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        // --- טעינה מחדש ---
+        function startReload() {
+            const wp = WEAPONS[currentWeapon];
+            if (isReloading) return;
+            
+            if (wp.clipAmmo === wp.clipSize) {
+                showToast("המחסנית מלאה!");
+                return;
+            }
+            if (wp.currentAmmo <= 0) {
+                showToast("אין לך תחמושת ברזרבה לטעינה!");
+                return;
+            }
+
+            isReloading = true;
+            reloadStartTime = Date.now();
+            reloadDuration = wp.reloadTime;
+            sounds.reload();
+            showToast(`טוען מחדש...`);
+        }
+
+        // --- מנגנון כריתת עצים ותקיפת גרזן קפא"פ ---
+        function performMeleeAxe() {
+            playSound(300, 'sine', 0.1, 0.1, -100);
+
+            // 1. חיפוש עץ קרוב בטווח של 60 פיקסלים
+            let closestTree = null;
+            let minTreeDist = 65;
+            trees.forEach(t => {
+                const dist = Math.hypot(t.x - player.x, t.y - player.y);
+                if (dist < minTreeDist) {
+                    minTreeDist = dist;
+                    closestTree = t;
+                }
+            });
+
+            if (closestTree) {
+                closestTree.hp--;
+                playSound(350, 'triangle', 0.1, 0.25, -120);
+                spawnParticles(closestTree.x, closestTree.y, '#15803d', 6, 0.8); // עלים ירוקים
+                spawnParticles(closestTree.x, closestTree.y, '#78350f', 5, 0.5); // שבבי עץ
+
+                if (closestTree.hp <= 0) {
+                    const idx = trees.indexOf(closestTree);
+                    if (idx > -1) {
+                        trees.splice(idx, 1);
+                        playSound(120, 'sawtooth', 0.35, 0.15, -30);
+                        // סעיף 3: עצים מביאים 10 עץ (2 חבילות של 5)
+                        for (let k = 0; k < 2; k++) {
+                            drops.push({
+                                x: closestTree.x + (Math.random() - 0.5) * 25,
+                                y: closestTree.y + (Math.random() - 0.5) * 25,
+                                type: 'wood',
+                                amount: 5,
+                                life: 450
+                            });
+                        }
+                        showToast("העץ נכרת! קיבלת 10 עץ");
+                    }
+                }
+                return;
+            }
+
+            // 2. חיפוש זומבי קרוב בטווח קפא"פ
+            let closestZombie = null;
+            let minZombieDist = 60;
+            zombies.forEach(z => {
+                const dist = Math.hypot(z.x - player.x, z.y - player.y);
+                if (dist < minZombieDist) {
+                    minZombieDist = dist;
+                    closestZombie = z;
+                }
+            });
+
+            if (closestZombie) {
+                sounds.hit();
+                closestZombie.hp -= WEAPONS[1].dmg; // 15 נזק
+                spawnParticles(closestZombie.x, closestZombie.y, closestZombie.color, 6, 0.8);
+            }
+        }
+
+        // --- ירי נשקים ---
+        function shootWeapon(targetX, targetY) {
+            if (isBuildMode) {
+                tryBuildStructure(targetX, targetY);
+                return;
+            }
+
+            if (currentWeapon === 1) {
+                performMeleeAxe();
+                return;
+            }
+
+            if (isReloading) return;
+
+            const now = Date.now();
+            const wp = WEAPONS[currentWeapon];
+
+            if (now - lastShotTime < wp.cooldown) return;
+
+            if (wp.clipAmmo <= 0) {
+                if (wp.currentAmmo > 0) {
+                    startReload();
+                } else {
+                    showToast("אזלה התחמושת לנשק זה!");
+                    playSound(150, 'sine', 0.1, 0.2);
+                }
+                return;
+            }
+
+            lastShotTime = now;
+            const angle = Math.atan2(targetY - player.y, targetX - player.x);
+            player.angle = angle;
+
+            if (currentWeapon === 3) { // רובה סער
+                wp.clipAmmo--;
+                sounds.ar();
+                triggerScreenShake(1.5);
+                bullets.push({
+                    x: player.x + Math.cos(angle) * player.radius,
+                    y: player.y + Math.sin(angle) * player.radius,
+                    vx: Math.cos(angle) * wp.speed,
+                    vy: Math.sin(angle) * wp.speed,
+                    dmg: wp.dmg,
+                    radius: 3,
+                    color: wp.color
+                });
+            } else if (currentWeapon === 4) { // RPG
+                wp.clipAmmo--;
+                sounds.rpg();
+                triggerScreenShake(6);
+                rockets.push({
+                    x: player.x + Math.cos(angle) * player.radius,
+                    y: player.y + Math.sin(angle) * player.radius,
+                    vx: Math.cos(angle) * wp.speed,
+                    vy: Math.sin(angle) * wp.speed,
+                    targetX: targetX,
+                    targetY: targetY,
+                    dmg: wp.dmg,
+                    color: wp.color
+                });
+            } else { // אקדח
+                sounds.pistol();
+                bullets.push({
+                    x: player.x + Math.cos(angle) * player.radius,
+                    y: player.y + Math.sin(angle) * player.radius,
+                    vx: Math.cos(angle) * wp.speed,
+                    vy: Math.sin(angle) * wp.speed,
+                    dmg: wp.dmg,
+                    radius: 4,
+                    color: wp.color
+                });
+            }
+
+            updateUI();
+        }
+
+        function triggerExplosion(x, y, dmg) {
+            sounds.explosion();
+            triggerScreenShake(12);
+
+            spawnParticles(x, y, '#ef4444', 20, 2);
+            spawnParticles(x, y, '#f97316', 15, 1.5);
+            spawnParticles(x, y, '#eab308', 15, 1);
+
+            const explosionRadius = 90;
+            explosions.push({ x: x, y: y, radius: 10, maxRadius: explosionRadius, alpha: 1 });
+
+            zombies.forEach(zombie => {
+                const dist = Math.hypot(zombie.x - x, zombie.y - y);
+                if (dist <= explosionRadius) {
+                    const falloff = 1 - (dist / explosionRadius);
+                    zombie.hp -= dmg * falloff;
+                    spawnParticles(zombie.x, zombie.y, zombie.color, 4, 0.8);
+                }
+            });
+
+            for (let key in walls) {
+                const wall = walls[key];
+                const wx = wall.col * GRID_SIZE + GRID_SIZE / 2;
+                const wy = wall.row * GRID_SIZE + GRID_SIZE / 2;
+                const dist = Math.hypot(wx - x, wy - y);
+
+                if (dist <= explosionRadius) {
+                    const falloff = 1 - (dist / explosionRadius);
+                    wall.hp -= (dmg * 0.25) * falloff;
+                    if (wall.hp <= 0) {
+                        spawnParticles(wx, wy, wall.color, 8, 0.5);
+                        delete walls[key];
+                    }
+                }
+            }
+        }
+
+        function handleSafeZoneTrigger(isInBase) {
+            if (isInBase) {
+                showToast("נכנסת לבסיס הבטוח! אתה מוגן והאויבים ימתינו לך בחוץ.");
+            } else {
+                showToast("יצאת מהבסיס הבטוח!");
+            }
+            updateUI();
+        }
+
+        function createZombie(x, y) {
+            const grid = getGridPos(x, y);
+            if (isGridInsideBase(grid.col, grid.row)) return;
+
+            const r = Math.random();
+            let hp = 45;
+            let speed = 0.35 + Math.random() * 0.15; // מהירות מופחתת של זומבי ירוק (סעיף 2)
+            let typeColor = '#22c55e'; // ירוק
+            let radius = 15;
+            let dropsAmount = 15;
+            let dmg = 20;
+
+            if (r < 0.15) {
+                // צהוב - מהיר
+                hp = 30;
+                speed = 0.7 + Math.random() * 0.2; // מהירות מופחתת של זומבי צהוב
+                typeColor = '#eab308';
+                radius = 12;
+                dropsAmount = 25;
+                dmg = 10;
+            } else if (r > 0.85) {
+                // אדום - טנק
+                hp = 150;
+                speed = 0.2 + Math.random() * 0.05; // מהירות מופחתת של זומבי אדום
+                typeColor = '#ef4444';
+                radius = 24;
+                dropsAmount = 50;
+                dmg = 50;
+            }
+
+            zombies.push({
+                x: x,
+                y: y,
+                radius: radius,
+                speed: speed,
+                hp: hp,
+                maxHp: hp,
+                color: typeColor,
+                dmg: dmg, 
+                dropsAmount: dropsAmount,
+                lastAttackTime: 0,
+                lastX: x,
+                lastY: y,
+                stuckTicks: 0,
+                stuckTimer: 0,
+                avoidAngle: 0
+            });
+            zombiesSpawnedSoFar++;
+        }
+
+        // סעיף 1: שינוי הגבלות לספאון זומבים אינסופי סביב השחקן במרחבי העולם
+        function spawnZombie() {
+            if (zombies.length >= MAX_ACTIVE_ZOMBIES) return;
+
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 450 + Math.random() * 200; // מרחק יציאה ממסך
+            const x = player.x + Math.cos(angle) * dist;
+            const y = player.y + Math.sin(angle) * dist;
+
+            createZombie(x, y);
+            lastZombieSpawn = Date.now();
+        }
+
+        function spawnInitialZombieAnywhere() {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 300 + Math.random() * 600;
+            const x = player.x + Math.cos(angle) * dist;
+            const y = player.y + Math.sin(angle) * dist;
+            createZombie(x, y);
+        }
+
+        // סעיף 3: מנגנון צמיחת עצים מתוזמן סביב השחקן בכל נקודה במפה
+        function spawnInitialTreeAnywhere() {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 250 + Math.random() * 800; // יצירת עצים בפיזור רחב
+            const x = player.x + Math.cos(angle) * dist;
+            const y = player.y + Math.sin(angle) * dist;
+            const grid = getGridPos(x, y);
+            
+            if (isGridInsideBase(grid.col, grid.row)) return;
+            const key = `${grid.col},${grid.row}`;
+            if (walls[key]) return; 
+
+            // בדיקת כפילות מיקום לעצים
+            let tooClose = false;
+            trees.forEach(t => {
+                if (Math.hypot(t.x - x, t.y - y) < 40) tooClose = true;
+            });
+
+            if (!tooClose) {
+                trees.push({
+                    x: x,
+                    y: y,
+                    hp: 3,
+                    maxHp: 3,
+                    radius: 16
+                });
+            }
+        }
+
+        function handleTreeSpawning() {
+            if (trees.length >= MAX_TREES) return;
+            spawnInitialTreeAnywhere();
+            lastTreeSpawn = Date.now();
+        }
+
+        function checkPlayerCollidesWithSolid(testX, testY) {
+            const checkPoints = [
+                { x: testX, y: testY },
+                { x: testX - player.radius, y: testY },
+                { x: testX + player.radius, y: testY },
+                { x: testX, y: testY - player.radius },
+                { x: testX, y: testY + player.radius }
+            ];
+
+            for (let pt of checkPoints) {
+                const grid = getGridPos(pt.x, pt.y);
+                const key = `${grid.col},${grid.row}`;
+                if (walls[key]) {
+                    const wall = walls[key];
+                    // השחקן עובר חופשי בדלתות, אך נתקע בקירות וחלונות
+                    if (wall.type === 'door') {
+                        continue;
+                    }
+                    // פונקציית בדיקת אבטחה בטוחה: שימוש ישיר ב-isSolid
+                    const isSolidWall = wall.isSolid || BUILDING_TYPES[wall.type]?.isSolid;
+                    if (isSolidWall) {
+                        return true; 
+                    }
+                }
+            }
+            return false;
+        }
+
+        // --- סעיף 4: עדכון קואורדינטות וזמן הישרדות פעם בשנייה בדיוק ---
+        function updateOneSecondData() {
+            const now = Date.now();
+            
+            // עדכון חיווי קואורדינטות
+            const coordsEl = document.getElementById('coordinates-display');
+            if (coordsEl) {
+                coordsEl.innerText = `${Math.round(player.x / GRID_SIZE)}, ${Math.round(player.y / GRID_SIZE)}`;
+            }
+
+            // חישוב ועדכון זמן הישרדות בטבלה/HUD
+            const elapsed = Math.floor((now - startTime) / 1000);
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = (elapsed % 60).toString().padStart(2, '0');
+            survivalTimeFormatted = `${mins}:${secs}`;
+
+            // הסרת עצים וזומבים רחוקים במיוחד מהשחקן בעולם אינסופי (לשמירה על ביצועים)
+            for (let i = trees.length - 1; i >= 0; i--) {
+                const t = trees[i];
+                if (Math.hypot(t.x - player.x, t.y - player.y) > 2000) {
+                    trees.splice(i, 1);
+                }
+            }
+
+            for (let i = zombies.length - 1; i >= 0; i--) {
+                const z = zombies[i];
+                if (Math.hypot(z.x - player.x, z.y - player.y) > 2200) {
+                    zombies.splice(i, 1);
+                }
+            }
+
+            // ספאון עצים משלימים במרחב הכללי
+            while (trees.length < MAX_TREES) {
+                spawnInitialTreeAnywhere();
+            }
+        }
+
+        // --- עדכון פיזיקה, בינה מלאכותית ותנועה ---
+        function update() {
+            const now = Date.now();
+
+            if (screenShake > 0) {
+                screenShake *= 0.9;
+                if (screenShake < 0.1) screenShake = 0;
+            }
+
+            // הפעלת טיימר של שנייה אחת (סעיף 4)
+            if (now - lastOneSecondTimer > 1000) {
+                updateOneSecondData();
+                lastOneSecondTimer = now;
+            }
+
+            const playerInBaseNow = isPointInsideBase(player.x, player.y);
+
+            if (playerInBaseNow !== playerWasInBase) {
+                handleSafeZoneTrigger(playerInBaseNow);
+                playerWasInBase = playerInBaseNow;
+            }
+
+            if (isReloading) {
+                if (now - reloadStartTime >= reloadDuration) {
+                    const wp = WEAPONS[currentWeapon];
+                    const spaceInClip = wp.clipSize - wp.clipAmmo;
+                    const loadedAmount = Math.min(spaceInClip, wp.currentAmmo);
+                    
+                    wp.clipAmmo += loadedAmount;
+                    wp.currentAmmo -= loadedAmount;
+                    isReloading = false;
+                    showToast("הטעינה הושלמה!");
+                    updateUI();
+                }
+            }
+
+            // חישוב מהירות השחקן לפי סוג הרצפה שמתחתיו
+            const playerGrid = getGridPos(player.x, player.y);
+            const playerGridKey = `${playerGrid.col},${playerGrid.row}`;
+            const structureUnderPlayer = walls[playerGridKey];
+            
+            let currentSpeed = player.baseSpeed;
+            if (structureUnderPlayer) {
+                if (structureUnderPlayer.type === 'stairs') {
+                    currentSpeed *= 1.5;
+                } else if (structureUnderPlayer.type === 'floor') {
+                    currentSpeed *= 1.25;
+                }
+            }
+
+            // תנועת שחקן בעולם אינסופי עם התנגשות קירות (הוסרו הגבלות קנבס ישנות כדי למנוע את באג התקיעה)
+            let dx = 0;
+            let dy = 0;
+            if (keys.w) dy -= 1;
+            if (keys.s) dy += 1;
+            if (keys.a) dx -= 1;
+            if (keys.d) dx += 1;
+
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.sqrt(dx * dx + dy * dy);
+                const stepX = (dx / len) * currentSpeed;
+                const stepY = (dy / len) * currentSpeed;
+
+                const nextX = player.x + stepX;
+                if (!checkPlayerCollidesWithSolid(nextX, player.y)) {
+                    player.x = nextX;
+                }
+
+                const nextY = player.y + stepY;
+                if (!checkPlayerCollidesWithSolid(player.x, nextY)) {
+                    player.y = nextY;
+                }
+            }
+
+            // עדכון המצלמה ממוקדת בשחקן (סעיף 1)
+            camera.x = player.x - width / 2;
+            camera.y = player.y - height / 2;
+
+            // עדכון קליעים
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+
+                // טווח מקסימלי לקליעים בעולם אינסופי
+                if (Math.hypot(b.x - player.x, b.y - player.y) > 1200) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                let hit = false;
+                for (let j = zombies.length - 1; j >= 0; j--) {
+                    const zombie = zombies[j];
+                    const dist = Math.hypot(zombie.x - b.x, zombie.y - b.y);
+                    if (dist <= zombie.radius + b.radius) {
+                        sounds.hit();
+                        zombie.hp -= b.dmg;
+                        spawnParticles(b.x, b.y, zombie.color, 4, 0.7);
+                        bullets.splice(i, 1);
+                        hit = true;
+                        break;
+                    }
+                }
+
+                if (hit) continue;
+
+                const grid = getGridPos(b.x, b.y);
+                const key = `${grid.col},${grid.row}`;
+                // קליעים עוברים דרך חלון, אך נחסמות בקירות ובדלתות (אבטחת קריסה של undefined)
+                if (walls[key] && (walls[key].type === 'wall' || walls[key].type === 'door')) {
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // עדכון רקטות RPG
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                const r = rockets[i];
+                r.x += r.vx;
+                r.y += r.vy;
+
+                let detonate = false;
+                for (let j = 0; j < zombies.length; j++) {
+                    const zombie = zombies[j];
+                    if (Math.hypot(zombie.x - r.x, zombie.y - r.y) <= zombie.radius + 6) {
+                        detonate = true;
+                        break;
+                    }
+                }
+
+                if (Math.hypot(r.x - player.x, r.y - player.y) > 1200) {
+                    detonate = true;
+                }
+
+                if (detonate) {
+                    triggerExplosion(r.x, r.y, r.dmg);
+                    rockets.splice(i, 1);
+                }
+            }
+
+            // עדכון חלקיקים
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // עדכון פיצוצים
+            for (let i = explosions.length - 1; i >= 0; i--) {
+                const exp = explosions[i];
+                exp.radius += (exp.maxRadius - exp.radius) * 0.15;
+                exp.alpha -= 0.05;
+                if (exp.alpha <= 0) {
+                    explosions.splice(i, 1);
+                }
+            }
+
+            // עדכון זומבים
+            for (let i = zombies.length - 1; i >= 0; i--) {
+                const zombie = zombies[i];
+
+                if (zombie.hp <= 0 || isNaN(zombie.hp)) {
+                    kills++;
+                    spawnParticles(zombie.x, zombie.y, zombie.color, 12, 1);
+
+                    // בונוס כל 10 חיסולים
+                    if (kills % 10 === 0) {
+                        WEAPONS[3].currentAmmo += 10;
+                        resources += 25;
+                        sounds.powerup();
+                        showToast(`בונוס 10 חיסולים: קיבלת 10 כדורים ו-25 עץ!`);
+                    }
+
+                    const isHeartDrop = Math.random() < 0.15;
+                    drops.push({
+                        x: zombie.x,
+                        y: zombie.y,
+                        type: isHeartDrop ? 'heart' : 'wood',
+                        amount: isHeartDrop ? 1 : zombie.dropsAmount,
+                        life: 400
+                    });
+
+                    zombies.splice(i, 1);
+                    updateUI();
+                    continue;
+                }
+
+                // האטה על מדרגות
+                const zGrid = getGridPos(zombie.x, zombie.y);
+                const zGridKey = `${zGrid.col},${zGrid.row}`;
+                const structUnderZombie = walls[zGridKey];
+                
+                let zombieCurrentSpeed = zombie.speed;
+                if (structUnderZombie && structUnderZombie.type === 'stairs') {
+                    zombieCurrentSpeed *= 0.5; // האטה במדרגות
+                }
+
+                // בדיקת גובה נוכחי של הזומבי (קומה)
+                const zLevel = getEntityElevation(zombie);
+
+                // סעיף 2: הזומבים מגיבים רק מקרוב (מרחק קשב של 300 פיקסלים)
+                const distToPlayer = Math.hypot(player.x - zombie.x, player.y - zombie.y);
+                const aggroRadius = 300; 
+
+                let targetX = player.x;
+                let targetY = player.y;
+                let targetIsWall = false;
+                let wallKey = null;
+                let moveAngle = 0;
+
+                if (distToPlayer <= aggroRadius) {
+                    // מצב קשב/רודף: ניווט אגפי חכם ועקיפת קירות / בסיס בטוח
+                    const angleToPlayer = Math.atan2(player.y - zombie.y, player.x - zombie.x);
+                    const testDist = zombie.radius + zombieCurrentSpeed + 5;
+                    const testX = zombie.x + Math.cos(angleToPlayer) * testDist;
+                    const testY = zombie.y + Math.sin(angleToPlayer) * testDist;
+                    const testGrid = getGridPos(testX, testY);
+                    const testKey = `${testGrid.col},${testGrid.row}`;
+
+                    moveAngle = angleToPlayer;
+
+                    const isTargetInsideBase = isGridInsideBase(testGrid.col, testGrid.row);
+                    // זומבים נחסמים תמיד בקירות, חלונות, ודלתות
+                    const isTargetSolidWall = walls[testKey] && (
+                        walls[testKey].isSolid ||
+                        walls[testKey].type === 'window' ||
+                        walls[testKey].type === 'door' ||
+                        (walls[testKey].type === 'floor' && walls[testKey].level === 1 && zLevel === 0)
+                    );
+
+                    if (isTargetInsideBase || isTargetSolidWall) {
+                        const anglesToTry = [
+                            Math.PI / 4, -Math.PI / 4,
+                            Math.PI / 2, -Math.PI / 2,
+                            (3 * Math.PI) / 4, -(3 * Math.PI) / 4
+                        ];
+                        
+                        let foundPath = false;
+                        for (let offset of anglesToTry) {
+                            let tryAngle = angleToPlayer + offset;
+                            let tryX = zombie.x + Math.cos(tryAngle) * testDist;
+                            let tryY = zombie.y + Math.sin(tryAngle) * testDist;
+                            let tryGrid = getGridPos(tryX, tryY);
+                            let tryKey = `${tryGrid.col},${tryGrid.row}`;
+                            
+                            let isTryBlocked = isGridInsideBase(tryGrid.col, tryGrid.row) || 
+                                               (walls[tryKey] && (walls[tryKey].isSolid || 
+                                               walls[tryKey].type === 'window' ||
+                                               walls[tryKey].type === 'door' ||
+                                               (walls[tryKey].type === 'floor' && walls[tryKey].level === 1 && zLevel === 0)));
+                            
+                            if (!isTryBlocked) {
+                                moveAngle = tryAngle;
+                                foundPath = true;
+                                break;
+                            }
+                        }
+
+                        if (!foundPath) {
+                            if (isTargetSolidWall) {
+                                targetX = testGrid.col * GRID_SIZE + GRID_SIZE / 2;
+                                targetY = testGrid.row * GRID_SIZE + GRID_SIZE / 2;
+                                targetIsWall = true;
+                                wallKey = testKey;
+                            } else {
+                                moveAngle = angleToPlayer + Math.PI; 
+                            }
+                        }
+                    }
+
+                    // זיהוי תקיעות פיזית להשתחררות אקטיבית
+                    let distMoved = Math.hypot(zombie.x - zombie.lastX, zombie.y - zombie.lastY);
+                    zombie.lastX = zombie.x;
+                    zombie.lastY = zombie.y;
+
+                    if (distMoved < 0.2) {
+                        zombie.stuckTicks++;
+                    } else {
+                        zombie.stuckTicks = Math.max(0, zombie.stuckTicks - 1);
+                    }
+
+                    if (zombie.stuckTicks > 45) { 
+                        zombie.avoidAngle = angleToPlayer + (Math.random() - 0.5) * Math.PI;
+                        zombie.stuckTimer = 20; 
+                        zombie.stuckTicks = 0;
+                    }
+
+                    if (zombie.stuckTimer > 0) {
+                        zombie.stuckTimer--;
+                        moveAngle = zombie.avoidAngle;
+                    }
+                } else {
+                    // סעיף 2: מצב שוטטות רגוע מחוץ לטווח הקשב
+                    if (!zombie.wanderAngle || zombie.wanderTimer <= 0) {
+                        zombie.wanderAngle = Math.random() * Math.PI * 2;
+                        zombie.wanderTimer = 120 + Math.random() * 180; // 2-3 שניות
+                    }
+                    zombie.wanderTimer--;
+                    moveAngle = zombie.wanderAngle;
+                    zombieCurrentSpeed = zombie.speed * 0.4; // הליכה איטית
+                }
+
+                // נזק קוצים
+                if (walls[zGridKey] && walls[zGridKey].type === 'trap') {
+                    const trap = walls[zGridKey];
+                    trap.hp -= 0.5;
+                    zombie.hp -= BUILDING_TYPES.trap.dmg; 
+                    spawnParticles(zombie.x, zombie.y, '#64748b', 1, 0.5);
+                    if (trap.hp <= 0) delete walls[zGridKey];
+                }
+
+                if (!targetIsWall) {
+                    const nextStepX = zombie.x + Math.cos(moveAngle) * zombieCurrentSpeed;
+                    const nextStepY = zombie.y + Math.sin(moveAngle) * zombieCurrentSpeed;
+                    const destGrid = getGridPos(nextStepX, nextStepY);
+                    const destKey = `${destGrid.col},${destGrid.row}`;
+                    const isDestSolid = walls[destKey] && (
+                        walls[destKey].isSolid ||
+                        walls[destKey].type === 'window' ||
+                        walls[destKey].type === 'door' ||
+                        (walls[destKey].type === 'floor' && walls[destKey].level === 1 && zLevel === 0)
+                    );
+
+                    if (!isDestSolid) {
+                        zombie.x = nextStepX;
+                        zombie.y = nextStepY;
+                    } else {
+                        zombie.wanderTimer = 0;
+                    }
+                } else {
+                    const dist = Math.hypot(targetX - zombie.x, targetY - zombie.y);
+                    if (dist < zombie.radius + GRID_SIZE / 1.2) {
+                        if (now - zombie.lastAttackTime > 1200) {
+                            zombie.lastAttackTime = now;
+                            walls[wallKey].hp -= 20;
+                            playSound(120, 'square', 0.15, 0.15);
+                            spawnParticles(targetX, targetY, walls[wallKey].color, 5, 0.4);
+
+                            if (walls[wallKey].hp <= 0) {
+                                delete walls[wallKey];
+                                sounds.explosion();
+                                showToast("אחד מהמבנים נהרס!");
+                            }
+                        }
+                    } else {
+                        const wallAngle = Math.atan2(targetY - zombie.y, targetX - zombie.x);
+                        zombie.x += Math.cos(wallAngle) * zombieCurrentSpeed;
+                        zombie.y += Math.sin(wallAngle) * zombieCurrentSpeed;
+                    }
+                }
+
+                // פגיעה בשחקן (רק מחוץ לבסיס ובטווח קשב)
+                const distToPlayerCheck = Math.hypot(player.x - zombie.x, player.y - zombie.y);
+                if (distToPlayerCheck <= player.radius + zombie.radius && distToPlayer <= aggroRadius) {
+                    if (now - zombie.lastAttackTime > 1500) {
+                        zombie.lastAttackTime = now;
+                        damagePlayer(zombie.dmg || 20); 
+                    }
+                }
+            }
+
+            // משאבים נופלים
+            for (let i = drops.length - 1; i >= 0; i--) {
+                const d = drops[i];
+                d.life--;
+
+                const distToPlayer = Math.hypot(player.x - d.x, player.y - d.y);
+                if (distToPlayer < 120) {
+                    const angle = Math.atan2(player.y - d.y, player.x - d.x);
+                    d.x += Math.cos(angle) * 4.5;
+                    d.y += Math.sin(angle) * 4.5;
+                }
+
+                if (distToPlayer <= player.radius + 10) {
+                    if (d.type === 'heart') {
+                        if (lives < MAX_LIVES) {
+                            lives = Math.min(MAX_LIVES, lives + 50);
+                            showToast(`שחזרת 50 נקודות חיים (${lives}/${MAX_LIVES})`);
+                        } else {
+                            resources += 20;
+                            showToast("החיים מלאים! הלב העניק 20 עץ בונוס");
+                        }
+                        sounds.powerup();
+                        spawnParticles(d.x, d.y, '#ef4444', 12, 1);
+                    } else {
+                        resources += d.amount;
+                        sounds.powerup();
+                        spawnParticles(d.x, d.y, '#eab308', 6, 0.8);
+                    }
+                    drops.splice(i, 1);
+                    updateUI();
+                    continue;
+                }
+
+                if (d.life <= 0) {
+                    drops.splice(i, 1);
+                }
+            }
+
+            // סעיף 1: מערכת יצירה רציפה ללא הפסקה של זומבים
+            if (isGameStarted && !isGameOver && !playerInBaseNow) {
+                if (now - lastZombieSpawn > ZOMBIE_SPAWN_COOLDOWN) {
+                    spawnZombie();
+                }
+            }
+
+            // צמיחת עצים מתוזמנת
+            if (now - lastTreeSpawn > TREE_SPAWN_INTERVAL) {
+                handleTreeSpawning();
+            }
+        }
+
+        // --- רינדור וציור המשחק בדו-ממד ---
+        function render() {
+            ctx.save();
+            
+            let shakeX = 0;
+            let shakeY = 0;
+            if (screenShake > 0) {
+                shakeX = (Math.random() - 0.5) * screenShake;
+                shakeY = (Math.random() - 0.5) * screenShake;
+            }
+
+            // הזזת מערכת הציור לפי קואורדינטות המצלמה והרעידה (סעיף 1)
+            ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+            ctx.fillStyle = '#0b132b';
+            ctx.fillRect(camera.x, camera.y, width, height);
+
+            // גריד בנייה מחושב דינמית סביב אזור המצלמה הנראה (סעיף 1: עולם אינסופי)
+            const startX = Math.floor(camera.x / GRID_SIZE) * GRID_SIZE;
+            const endX = startX + width + GRID_SIZE;
+            const startY = Math.floor(camera.y / GRID_SIZE) * GRID_SIZE;
+            const endY = startY + height + GRID_SIZE;
+
+            ctx.strokeStyle = '#1c2541';
+            ctx.lineWidth = 0.5;
+            for (let x = startX; x <= endX; x += GRID_SIZE) {
+                ctx.beginPath();
+                ctx.moveTo(x, startY);
+                ctx.lineTo(x, endY);
+                ctx.stroke();
+            }
+            for (let y = startY; y <= endY; y += GRID_SIZE) {
+                ctx.beginPath();
+                ctx.moveTo(startX, y);
+                ctx.lineTo(endX, y);
+                ctx.stroke();
+            }
+
+            // אזור בטוח במרכז (0,0) (סעיף 3)
+            const baseX = baseColStart * GRID_SIZE;
+            const baseY = baseRowStart * GRID_SIZE;
+            const baseW = (baseColEnd - baseColStart + 1) * GRID_SIZE;
+            const baseH = (baseRowEnd - baseRowStart + 1) * GRID_SIZE;
+
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
+            ctx.fillRect(baseX, baseY, baseW, baseH);
+
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(baseX, baseY, baseW, baseH);
+
+            ctx.fillStyle = 'rgba(147, 197, 253, 0.8)';
+            ctx.font = 'bold 12px system-ui';
+            ctx.textAlign = 'center';
+            ctx.fillText('בסיס בטוח (0,0)', baseX + baseW / 2, baseY + baseH / 2);
+
+            // ציור מבנים
+            for (let key in walls) {
+                const w = walls[key];
+                const x = w.col * GRID_SIZE;
+                const y = w.row * GRID_SIZE;
+
+                ctx.fillStyle = w.color;
+                ctx.strokeStyle = w.outlineColor;
+                ctx.lineWidth = 2;
+                
+                if (w.type === 'wall') {
+                    // קיר לבני אבן
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                    
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 2, y + GRID_SIZE / 2);
+                    ctx.lineTo(x + GRID_SIZE - 2, y + GRID_SIZE / 2);
+                    ctx.moveTo(x + GRID_SIZE / 2, y + 2);
+                    ctx.lineTo(x + GRID_SIZE / 2, y + GRID_SIZE / 2);
+                    ctx.moveTo(x + GRID_SIZE / 4, y + GRID_SIZE / 2);
+                    ctx.lineTo(x + GRID_SIZE / 4, y + GRID_SIZE - 2);
+                    ctx.moveTo(x + (3 * GRID_SIZE) / 4, y + GRID_SIZE / 2);
+                    ctx.lineTo(x + (3 * GRID_SIZE) / 4, y + GRID_SIZE - 2);
+                    ctx.stroke();
+                    
+                    if (w.hp < w.maxHp) {
+                        ctx.fillStyle = '#ef4444';
+                        ctx.fillRect(x + 4, y + GRID_SIZE - 8, GRID_SIZE - 8, 4);
+                        ctx.fillStyle = '#10b981';
+                        ctx.fillRect(x + 4, y + GRID_SIZE - 8, (GRID_SIZE - 8) * (w.hp / w.maxHp), 4);
+                    }
+                } else if (w.type === 'window') {
+                    // חלון זכוכית
+                    ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+                    ctx.fillRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                    ctx.strokeStyle = '#3b82f6';
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                    
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 10, y + 6);
+                    ctx.lineTo(x + GRID_SIZE - 6, y + GRID_SIZE - 10);
+                    ctx.stroke();
+                } else if (w.type === 'door') {
+                    // דלת
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(x + 4, y + 2, GRID_SIZE - 8, GRID_SIZE - 4);
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(x + 4, y + 2, GRID_SIZE - 8, GRID_SIZE - 4);
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(x + 8, y + GRID_SIZE / 2, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (w.type === 'floor') {
+                    if (w.level === 1) {
+                        ctx.fillStyle = '#fbbf24'; 
+                        ctx.fillRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+                        ctx.strokeStyle = '#ca8a04';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                        
+                        ctx.strokeStyle = '#b45309';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(x + GRID_SIZE / 3, y + 1);
+                        ctx.lineTo(x + GRID_SIZE / 3, y + GRID_SIZE - 1);
+                        ctx.moveTo(x + (GRID_SIZE * 2) / 3, y + 1);
+                        ctx.lineTo(x + (GRID_SIZE * 2) / 3, y + GRID_SIZE - 1);
+                        ctx.stroke();
+
+                        ctx.fillStyle = 'rgba(180, 83, 9, 0.7)';
+                        ctx.font = 'bold 9px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('L2', x + GRID_SIZE / 2, y + GRID_SIZE / 2 + 3);
+                    } else {
+                        ctx.fillStyle = '#d97706';
+                        ctx.fillRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+                        ctx.strokeStyle = '#b45309';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(x + 1, y + 1, GRID_SIZE - 2, GRID_SIZE - 2);
+                        
+                        ctx.strokeStyle = '#78350f';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(x + GRID_SIZE / 3, y + 1);
+                        ctx.lineTo(x + GRID_SIZE / 3, y + GRID_SIZE - 1);
+                        ctx.moveTo(x + (GRID_SIZE * 2) / 3, y + 1);
+                        ctx.lineTo(x + (GRID_SIZE * 2) / 3, y + GRID_SIZE - 1);
+                        ctx.stroke();
+                    }
+                } else if (w.type === 'trap') {
+                    // מלכודת
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(x + 4, y + 4, GRID_SIZE - 8, GRID_SIZE - 8);
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(x + 4, y + 4, GRID_SIZE - 8, GRID_SIZE - 8);
+                    
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    for (let px = 8; px < GRID_SIZE; px += 8) {
+                        ctx.moveTo(x + px, y + 6);
+                        ctx.lineTo(x + px - 4, y + 16);
+                        ctx.lineTo(x + px + 4, y + 16);
+                        
+                        ctx.moveTo(x + px, y + GRID_SIZE - 6);
+                        ctx.lineTo(x + px - 4, y + GRID_SIZE - 16);
+                        ctx.lineTo(x + px + 4, y + GRID_SIZE - 16);
+                    }
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (w.type === 'stairs') {
+                    // מדרגות
+                    ctx.fillStyle = 'rgba(234, 179, 8, 0.45)';
+                    ctx.fillRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+
+                    ctx.strokeStyle = '#ca8a04';
+                    ctx.lineWidth = 3;
+                    for (let k = 6; k < GRID_SIZE; k += 7) {
+                        ctx.beginPath();
+                        ctx.moveTo(x + 4, y + k);
+                        ctx.lineTo(x + GRID_SIZE - 4, y + k);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // ציור עצים במפה
+            trees.forEach(t => {
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(t.x - 5, t.y, 10, 16);
+                
+                ctx.fillStyle = '#166534';
+                ctx.beginPath();
+                ctx.arc(t.x, t.y - 3, 16, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(t.x, t.y - 11, 11, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (t.hp < t.maxHp) {
+                    ctx.fillStyle = '#374151';
+                    ctx.fillRect(t.x - 14, t.y - 25, 28, 4);
+                    ctx.fillStyle = '#eab308'; 
+                    ctx.fillRect(t.x - 14, t.y - 25, 28 * (t.hp / t.maxHp), 4);
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 0.5;
+                    ctx.strokeRect(t.x - 14, t.y - 25, 28, 4);
+                }
+            });
+
+            // משאבים נופלים
+            drops.forEach(d => {
+                if (d.type === 'heart') {
+                    const pulse = 1 + Math.sin(Date.now() * 0.015) * 0.15;
+                    ctx.save();
+                    ctx.translate(d.x, d.y);
+                    ctx.scale(pulse, pulse);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.strokeStyle = '#b91c1c';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 3);
+                    ctx.bezierCurveTo(-5, -3, -9, -1, -8, 4);
+                    ctx.bezierCurveTo(-7, 8, -3, 11, 0, 15);
+                    ctx.bezierCurveTo(3, 11, 7, 8, 8, 4);
+                    ctx.bezierCurveTo(9, -1, 5, -3, 0, 3);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = '#d97706';
+                    ctx.strokeStyle = '#78350f';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(d.x, d.y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            });
+
+            // זומבים ומד חיים
+            zombies.forEach(z => {
+                ctx.fillStyle = z.color;
+                ctx.strokeStyle = '#14532d';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(z.x - 4, z.y - 2, 2.5, 0, Math.PI * 2);
+                ctx.arc(z.x + 4, z.y - 2, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // ציור מד חיים מעל הזומבי
+                const barWidth = z.radius * 2;
+                const barHeight = 4;
+                const barX = z.x - z.radius;
+                const barY = z.y - z.radius - 8;
+                
+                ctx.fillStyle = '#7f1d1d';
+                ctx.fillRect(barX, barY, barWidth, barHeight);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(barX, barY, barWidth * (z.hp / z.maxHp), barHeight);
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 0.5;
+                ctx.strokeRect(barX, barY, barWidth, barHeight);
+            });
+
+            // מד טעינה
+            if (isReloading) {
+                const now = Date.now();
+                const progressPct = (now - reloadStartTime) / reloadDuration;
+                const barWidth = 44;
+                const barHeight = 6;
+                const barX = player.x - barWidth / 2;
+                const barY = player.y - player.radius - 14;
+
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(barX, barY, barWidth, barHeight);
+                ctx.fillStyle = '#3b82f6';
+                ctx.fillRect(barX, barY, barWidth * Math.min(1, progressPct), barHeight);
+            }
+
+            // שחקן
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+
+            ctx.fillStyle = '#3b82f6';
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // ציור נשק או גרזן
+            ctx.fillStyle = WEAPONS[currentWeapon].color;
+            if (currentWeapon === 1) {
+                ctx.fillStyle = '#78350f'; 
+                ctx.fillRect(6, 2, 14, 3);
+                ctx.fillStyle = '#94a3b8'; 
+                ctx.fillRect(16, -2, 4, 10);
+            } else {
+                ctx.fillRect(8, 2, 16, 5);
+            }
+            ctx.restore();
+
+            // קליעים ורקטות
+            bullets.forEach(b => {
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            rockets.forEach(r => {
+                ctx.save();
+                ctx.translate(r.x, r.y);
+                const rAngle = Math.atan2(r.vy, r.vx);
+                ctx.rotate(rAngle);
+                ctx.fillStyle = '#f87171';
+                ctx.fillRect(-10, -3, 16, 6);
+                ctx.restore();
+            });
+
+            // חלקיקים
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // פיצוצים
+            explosions.forEach(exp => {
+                ctx.save();
+                ctx.globalAlpha = exp.alpha * 0.4;
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.arc(exp.x, exp.y, exp.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        // --- טיפול במערכת מקשים ותקשורת ---
+        window.addEventListener('keydown', (e) => {
+            const keyStr = e.key.toLowerCase();
+            
+            if (e.code === 'KeyW' || e.code === 'ArrowUp' || keyStr === 'w' || keyStr === 'ק') keys.w = true;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown' || keyStr === 's' || keyStr === 'ד') keys.s = true;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft' || keyStr === 'a' || keyStr === 'ש') keys.a = true;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight' || keyStr === 'd' || keyStr === 'ג') keys.d = true;
+
+            if (e.code === 'Digit1') selectWeapon(1);
+            if (e.code === 'Digit2') selectWeapon(2);
+            if (e.code === 'Digit3') selectWeapon(3);
+            if (e.code === 'Digit4') selectWeapon(4);
+
+            if (e.code === 'Digit5') selectBuildType('wall');
+            if (e.code === 'Digit6') selectBuildType('floor');
+            if (e.code === 'Digit7') selectBuildType('trap');
+            if (e.code === 'Digit8') selectBuildType('stairs');
+
+            if (e.code === 'KeyR' || keyStr === 'r' || keyStr === 'ר') startReload();
+
+            if (e.code === 'Space' || e.code === 'KeyB' || keyStr === 'b' || keyStr === 'נ') {
+                toggleBuildMode();
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const keyStr = e.key.toLowerCase();
+            if (e.code === 'KeyW' || e.code === 'ArrowUp' || keyStr === 'w' || keyStr === 'ק') keys.w = false;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown' || keyStr === 's' || keyStr === 'ד') keys.s = false;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft' || keyStr === 'a' || keyStr === 'ש') keys.a = false;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight' || keyStr === 'd' || keyStr === 'ג') keys.d = false;
+        });
+
+        let isMouseDown = false;
+        let mouseX = 0;
+        let mouseY = 0;
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseWorldX = mouseX - rect.left + camera.x;
+            const mouseWorldY = mouseY - rect.top + camera.y;
+
+            if (!isGameOver && isGameStarted) {
+                player.angle = Math.atan2(mouseWorldY - player.y, mouseWorldX - player.x);
+            }
+
+            const buildInd = document.getElementById('build-indicator');
+            if (isBuildMode && buildInd) {
+                const grid = getGridPos(mouseWorldX, mouseWorldY);
+                const screenX = grid.col * GRID_SIZE - camera.x;
+                const screenY = grid.row * GRID_SIZE - camera.y;
+                buildInd.style.left = `${screenX + GRID_SIZE/2}px`;
+                buildInd.style.top = `${screenY + GRID_SIZE/2}px`;
+                buildInd.classList.remove('hidden');
+            } else if (buildInd) {
+                buildInd.classList.add('hidden');
+            }
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button') || e.target.closest('#mobile-hud')) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const clickWorldX = e.clientX - rect.left + camera.x;
+            const clickWorldY = e.clientY - rect.top + camera.y;
+
+            if (e.button === 0) { // קליק שמאלי - ירי או בנייה
+                isMouseDown = true;
+
+                if (isPointInsideBase(player.x, player.y) && !isBuildMode) {
+                    showToast("לא ניתן לירות מתוך הבסיס הבטוח!");
+                    playSound(150, 'sine', 0.1, 0.1);
+                    return;
+                }
+
+                shootWeapon(clickWorldX, clickWorldY);
+            } else if (e.button === 1) { // קליק אמצעי/גלגלת - עריכת קיר
+                e.preventDefault();
+                const grid = getGridPos(clickWorldX, clickWorldY);
+                const key = `${grid.col},${grid.row}`;
+                
+                if (walls[key]) {
+                    const wall = walls[key];
+                    if (wall.type === 'wall') {
+                        wall.type = 'window';
+                        wall.color = 'rgba(59, 130, 246, 0.25)';
+                        wall.outlineColor = '#3b82f6';
+                        wall.isSolid = true; 
+                        showToast("הקיר שונה לחלון! ניתן לירות דרכו.");
+                        playSound(400, 'sine', 0.1, 0.1);
+                    } else if (wall.type === 'window') {
+                        wall.type = 'door';
+                        wall.color = '#78350f';
+                        wall.outlineColor = '#ca8a04';
+                        wall.isSolid = true; 
+                        showToast("החלון שונה לדלת! רק אתה יכול לעבור.");
+                        playSound(300, 'sine', 0.15, 0.1);
+                    } else if (wall.type === 'door') {
+                        wall.type = 'wall';
+                        wall.color = '#64748b';
+                        wall.outlineColor = '#475569';
+                        wall.isSolid = true;
+                        showToast("הדלת שונתה חזרה לקיר!");
+                        playSound(200, 'sine', 0.1, 0.1);
+                    }
+                    updateUI();
+                }
+            }
+        });
+
+        window.addEventListener('auxclick', (e) => {
+            if (e.button === 1) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('mouseup', () => { isMouseDown = false; });
+
+        setInterval(() => {
+            if (isMouseDown && currentWeapon === 3 && !isBuildMode && !isGameOver && isGameStarted) {
+                if (isPointInsideBase(player.x, player.y)) return;
+                const rect = canvas.getBoundingClientRect();
+                const mouseWorldX = mouseX - rect.left + camera.x;
+                const mouseWorldY = mouseY - rect.top + camera.y;
+                shootWeapon(mouseWorldX, mouseWorldY);
+            }
+        }, 140); 
+
+        function selectWeapon(num) {
+            if (isBuildMode) toggleBuildMode();
+            
+            const prevWeaponEl = document.getElementById(`slot-weapon-${currentWeapon}`);
+            if (prevWeaponEl) {
+                prevWeaponEl.className = prevWeaponEl.className.replace('border-red-500 bg-red-950/20', 'border-slate-800 bg-slate-900');
+            }
+            if (isReloading) isReloading = false;
+            currentWeapon = num;
+            
+            const newWeaponEl = document.getElementById(`slot-weapon-${num}`);
+            if (newWeaponEl) {
+                newWeaponEl.className = newWeaponEl.className.replace('border-slate-800 bg-slate-900', 'border-red-500 bg-red-950/20');
+            }
+            updateUI();
+        }
+
+        function toggleBuildMode() {
+            isBuildMode = !isBuildMode;
+            const btn = document.getElementById('btn-build-toggle');
+            const text = document.getElementById('build-toggle-text');
+            const options = document.getElementById('build-options');
+            const buildInd = document.getElementById('build-indicator');
+
+            if (isBuildMode) {
+                if (btn) btn.className = btn.className.replace('bg-amber-600 hover:bg-amber-500', 'bg-emerald-600 hover:bg-emerald-500');
+                if (text) text.innerText = "חזור למצב לחימה (Space)";
+                if (options) options.classList.remove('opacity-50');
+                showToast("מצב בנייה פעיל. קליק שמאלי לבנייה/פירוק!");
+            } else {
+                if (btn) btn.className = btn.className.replace('bg-emerald-600 hover:bg-emerald-500', 'bg-amber-600 hover:bg-amber-500');
+                if (text) text.innerText = "עבור לבנייה (Space)";
+                if (options) options.classList.add('opacity-50');
+                if (buildInd) buildInd.classList.add('hidden');
+                showToast("מצב לחימה פעיל!");
+            }
+        }
+
+        function selectBuildType(type) {
+            selectedBuildType = type;
+            const btnWall = document.getElementById('btn-opt-wall');
+            const btnFloor = document.getElementById('btn-opt-floor');
+            const btnTrap = document.getElementById('btn-opt-trap');
+            const btnStairs = document.getElementById('btn-opt-stairs');
+
+            [btnWall, btnFloor, btnTrap, btnStairs].forEach(btn => {
+                if (btn) btn.className = 'bg-slate-900 border-2 border-slate-800 px-2 py-1 rounded text-xs font-bold text-slate-400';
+            });
+
+            const activeBtn = document.getElementById(`btn-opt-${type}`);
+            if (activeBtn) activeBtn.className = 'bg-slate-900 border-2 border-amber-500 px-2 py-1 rounded text-xs font-bold text-amber-400';
+            showToast(`נבחר לבנייה: ${BUILDING_TYPES[type].name}`);
+        }
+
+        function updateUI() {
+            const healthText = document.getElementById('health-text');
+            const healthBar = document.getElementById('health-bar');
+            
+            if (healthText) healthText.innerText = `${Math.max(0, lives)} / 200`;
+            if (healthBar) {
+                const healthPct = (lives / MAX_LIVES) * 100;
+                healthBar.style.width = `${Math.max(0, Math.min(100, healthPct))}%`;
+            }
+
+            const resWoodEl = document.getElementById('resource-wood');
+            if (resWoodEl) resWoodEl.innerText = Math.floor(resources);
+
+            const killsCountEl = document.getElementById('kills-count');
+            if (killsCountEl) killsCountEl.innerText = kills;
+
+            // עדכון חיווי קואורדינטות (סעיף 4)
+            const coordsEl = document.getElementById('coordinates-display');
+            if (coordsEl) {
+                coordsEl.innerText = `${Math.round(player.x / GRID_SIZE)}, ${Math.round(player.y / GRID_SIZE)}`;
+            }
+
+            const am2 = WEAPONS[3];
+            const am3 = WEAPONS[4];
+            document.getElementById('ammo-ar').innerText = `${am2.clipAmmo} / ${am2.currentAmmo}`;
+            document.getElementById('ammo-rpg').innerText = `${am3.clipAmmo} / ${am3.currentAmmo}`;
+        }
+
+        // --- התאמה למובייל ---
+        function checkTouchDevice() {
+            const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            if (isTouch) {
+                const mobileHudEl = document.getElementById('mobile-hud');
+                if (mobileHudEl) mobileHudEl.classList.remove('hidden');
+                setupMobileJoystick();
+            }
+        }
+
+        function setupMobileJoystick() {
+            const boundary = document.getElementById('joystick-boundary');
+            const handle = document.getElementById('joystick-handle');
+            if (!boundary || !handle) return;
+
+            let active = false;
+            let startX = 0;
+            let startY = 0;
+            const maxRadius = 45;
+
+            boundary.addEventListener('touchstart', (e) => {
+                active = true;
+                const touch = e.touches[0];
+                const rect = boundary.getBoundingClientRect();
+                startX = rect.left + rect.width / 2;
+                startY = rect.top + rect.height / 2;
+                e.stopPropagation();
+            }, {passive: true});
+
+            window.addEventListener('touchmove', (e) => {
+                if (!active) return;
+                let touch = e.touches[0];
+                
+                let dx = touch.clientX - startX;
+                let dy = touch.clientY - startY;
+                const dist = Math.hypot(dx, dy);
+
+                let renderX = dx;
+                let renderY = dy;
+
+                if (dist > maxRadius) {
+                    renderX = (dx / dist) * maxRadius;
+                    renderY = (dy / dist) * maxRadius;
+                }
+
+                handle.style.transform = `translate(${renderX}px, ${renderY}px)`;
+
+                const normX = renderX / maxRadius;
+                const normY = renderY / maxRadius;
+                
+                keys.w = normY < -0.3;
+                keys.s = normY > 0.3;
+                keys.d = normX > 0.3;
+                keys.a = normX < -0.3;
+
+                if (dist > 3) {
+                    player.angle = Math.atan2(renderY, renderX);
+                }
+            }, {passive: true});
+
+            const resetJoy = () => {
+                active = false;
+                handle.style.transform = 'translate(0px, 0px)';
+                keys.w = keys.s = keys.a = keys.d = false;
+            };
+
+            window.addEventListener('touchend', resetJoy);
+            window.addEventListener('touchcancel', resetJoy);
+        }
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            updateBaseCoords();
+        });
+
+        // --- לולאת רינדור וציור (Gameloop) ---
+        function loop() {
+            if (isGameStarted && !isGameOver) {
+                update();
+            }
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = function() {
+            updateBaseCoords();
+            checkTouchDevice();
+
+            addSafeListener('btn-opt-wall', 'click', () => selectBuildType('wall'));
+            addSafeListener('btn-opt-floor', 'click', () => selectBuildType('floor'));
+            addSafeListener('btn-opt-trap', 'click', () => selectBuildType('trap'));
+            addSafeListener('btn-opt-stairs', 'click', () => selectBuildType('stairs'));
+            addSafeListener('btn-build-toggle', 'click', toggleBuildMode);
+
+            addSafeListener('slot-weapon-1', 'click', () => selectWeapon(1));
+            addSafeListener('slot-weapon-2', 'click', () => selectWeapon(2));
+            addSafeListener('slot-weapon-3', 'click', () => selectWeapon(3));
+            addSafeListener('slot-weapon-4', 'click', () => selectWeapon(4));
+
+            addSafeListener('btn-play', 'click', () => {
+                const screen = document.getElementById('start-screen');
+                if (screen) screen.style.opacity = '0';
+                setTimeout(() => {
+                    if (screen) screen.classList.add('hidden');
+                    isGameStarted = true;
+                    initGame();
+                    sounds.powerup();
+                }, 500);
+            });
+
+            addSafeListener('btn-restart', 'click', () => {
+                const goScreen = document.getElementById('game-over-screen');
+                if (goScreen) goScreen.classList.add('hidden');
+                initGame();
+                sounds.powerup();
+            });
+
+            // פקדי ירי במובייל
+            addSafeListener('mobile-btn-shoot', 'touchstart', (e) => {
+                let targetX = player.x + Math.cos(player.angle) * 150;
+                let targetY = player.y + Math.sin(player.angle) * 150;
+
+                if (zombies.length > 0) {
+                    let closestZ = zombies[0];
+                    let minDist = Math.hypot(closestZ.x - player.x, closestZ.y - player.y);
+                    zombies.forEach(z => {
+                        const dist = Math.hypot(z.x - player.x, z.y - player.y);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            closestZ = z;
+                        }
+                    });
+                    targetX = closestZ.x;
+                    targetY = closestZ.y;
+                }
+
+                if (isPointInsideBase(player.x, player.y) && !isBuildMode) {
+                    showToast("לא ניתן לירות מתוך הבסיס הבטוח!");
+                    return;
+                }
+
+                shootWeapon(targetX, targetY);
+                e.preventDefault();
+            });
+
+            addSafeListener('mobile-btn-reload', 'touchstart', (e) => {
+                startReload();
+                e.preventDefault();
+            });
+
+            loop();
+        };
+    </script>
+</body>
+</html>
